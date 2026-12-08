@@ -1,0 +1,174 @@
+const canvas = document.getElementById("arena");
+const ctx = canvas.getContext("2d");
+const overlay = document.getElementById("overlay");
+const startBtn = document.getElementById("start-btn");
+
+const state = {
+  running: false, lastTime: 0, elapsed: 0, interrupts: 0,
+  bossHp: 1000, bossMax: 1000, castTimer: 0, castMax: 2.8, casting: false,
+  spawnTimer: 0, castCooldown: 5,
+  player: { x: 380, y: 210, r: 14, speed: 240, hp: 100, maxHp: 100, shield: 0 },
+  gcd: 0, cd2: 0, cd3: 0, zones: [], keys: {}
+};
+
+window.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  state.keys[k] = true;
+  if (!state.running) return;
+  if (k === "1") castStrike();
+  if (k === "2") castInterrupt();
+  if (k === "3") castShield();
+});
+window.addEventListener("keyup", e => { state.keys[e.key.toLowerCase()] = false; });
+
+function castStrike() {
+  if (state.gcd > 0) return;
+  state.gcd = 1.5;
+  state.bossHp = Math.max(0, state.bossHp - 55);
+}
+
+function castInterrupt() {
+  if (state.cd2 > 0) return;
+  state.cd2 = 10;
+  if (state.casting) {
+    state.casting = false;
+    state.interrupts++;
+    state.bossHp = Math.max(0, state.bossHp - 90);
+  }
+}
+
+function castShield() {
+  if (state.cd3 > 0) return;
+  state.cd3 = 14;
+  state.player.shield = 4.0;
+}
+
+function endMatch(won) {
+  state.running = false;
+  overlay.style.display = "flex";
+  document.getElementById("overlay-title").textContent = won ? "ENCOUNTER CLEARED!" : "RAID WIPED";
+  document.getElementById("overlay-sub").textContent =
+    `Time: ${state.elapsed.toFixed(1)}s | Interrupts: ${state.interrupts}`;
+  startBtn.textContent = "PLAY AGAIN";
+}
+
+function update(dt) {
+  state.elapsed += dt;
+  state.gcd = Math.max(0, state.gcd - dt);
+  state.cd2 = Math.max(0, state.cd2 - dt);
+  state.cd3 = Math.max(0, state.cd3 - dt);
+  state.player.shield = Math.max(0, state.player.shield - dt);
+
+  let dx = 0, dy = 0;
+  if (state.keys["w"] || state.keys["arrowup"]) dy -= 1;
+  if (state.keys["s"] || state.keys["arrowdown"]) dy += 1;
+  if (state.keys["a"] || state.keys["arrowleft"]) dx -= 1;
+  if (state.keys["d"] || state.keys["arrowright"]) dx += 1;
+  if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+  state.player.x = Math.max(20, Math.min(740, state.player.x + dx * state.player.speed * dt));
+  state.player.y = Math.max(20, Math.min(400, state.player.y + dy * state.player.speed * dt));
+
+  state.spawnTimer -= dt;
+  if (state.spawnTimer <= 0) {
+    state.spawnTimer = Math.max(0.75, 1.8 - state.elapsed * 0.015);
+    state.zones.push({ x: 50 + Math.random() * 660, y: 40 + Math.random() * 340, r: 58, t: 0, max: 1.6 });
+  }
+
+  for (let i = state.zones.length - 1; i >= 0; i--) {
+    const z = state.zones[i];
+    z.t += dt;
+    if (z.t >= z.max) {
+      const dist = Math.hypot(state.player.x - z.x, state.player.y - z.y);
+      if (dist < z.r + state.player.r) {
+        const dmg = state.player.shield > 0 ? 10 : 35;
+        state.player.hp = Math.max(0, state.player.hp - dmg);
+      }
+      state.zones.splice(i, 1);
+    }
+  }
+
+  if (!state.casting) {
+    state.castCooldown -= dt;
+    if (state.castCooldown <= 0) {
+      state.casting = true; state.castTimer = 0; state.castCooldown = 6.5;
+    }
+  } else {
+    state.castTimer += dt;
+    if (state.castTimer >= state.castMax) {
+      state.casting = false;
+      const dmg = state.player.shield > 0 ? 15 : 45;
+      state.player.hp = Math.max(0, state.player.hp - dmg);
+    }
+  }
+
+  if (state.player.hp <= 0) endMatch(false);
+  else if (state.bossHp <= 0) endMatch(true);
+}
+
+function drawAndHud(dt) {
+  ctx.fillStyle = "#070A12";
+  ctx.fillRect(0, 0, 760, 420);
+
+  state.zones.forEach(z => {
+    const p = z.t / z.max;
+    ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(220, 38, 38, 0.16)"; ctx.fill();
+    ctx.strokeStyle = "#EF4444"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(z.x, z.y, z.r * p, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(248, 183, 0, 0.28)"; ctx.fill();
+  });
+
+  ctx.beginPath(); ctx.arc(state.player.x, state.player.y, state.player.r, 0, Math.PI * 2);
+  ctx.fillStyle = "#00AEFF"; ctx.fill();
+  if (state.player.shield > 0) {
+    ctx.strokeStyle = "#F8B700"; ctx.lineWidth = 3; ctx.stroke();
+  }
+
+  const fps = Math.round(1 / Math.max(0.001, dt));
+  document.getElementById("fps-val").textContent = fps;
+  document.getElementById("ms-val").textContent = (dt * 1000).toFixed(1) + "ms";
+  document.getElementById("time-val").textContent = state.elapsed.toFixed(1) + "s";
+  document.getElementById("int-val").textContent = state.interrupts;
+  const bPct = Math.ceil((state.bossHp / state.bossMax) * 100);
+  document.getElementById("boss-hp-text").textContent = bPct + "%";
+  document.getElementById("boss-hp-fill").style.width = bPct + "%";
+  document.getElementById("player-hp-text").textContent = `${state.player.hp} / ${state.player.maxHp}`;
+  document.getElementById("player-hp-fill").style.width = state.player.hp + "%";
+
+  const castWrap = document.getElementById("cast-wrap");
+  castWrap.style.display = state.casting ? "flex" : "none";
+  if (state.casting) {
+    document.getElementById("cast-fill").style.width = ((state.castTimer / state.castMax) * 100) + "%";
+  }
+
+  setCd("ab-1", "cd-1", state.gcd);
+  setCd("ab-2", "cd-2", state.cd2);
+  setCd("ab-3", "cd-3", state.cd3);
+}
+
+function setCd(boxId, textId, val) {
+  const box = document.getElementById(boxId);
+  const txt = document.getElementById(textId);
+  box.classList.toggle("on-cd", val > 0);
+  txt.textContent = val > 0 ? val.toFixed(1) + "s" : "READY";
+}
+
+function loop(now) {
+  if (!state.running) return;
+  const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+  state.lastTime = now;
+  update(dt);
+  drawAndHud(dt);
+  requestAnimationFrame(loop);
+}
+
+startBtn.addEventListener("click", () => {
+  Object.assign(state, {
+    running: true, lastTime: performance.now(), elapsed: 0, interrupts: 0,
+    bossHp: 1000, casting: false, castTimer: 0, castCooldown: 4, spawnTimer: 0.5,
+    gcd: 0, cd2: 0, cd3: 0, zones: []
+  });
+  Object.assign(state.player, { x: 380, y: 210, hp: 100, shield: 0 });
+  overlay.style.display = "none";
+  requestAnimationFrame(loop);
+});
