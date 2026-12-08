@@ -7,8 +7,8 @@ const state = {
   running: false, lastTime: 0, elapsed: 0, interrupts: 0,
   bossHp: 1000, bossMax: 1000, castTimer: 0, castMax: 2.8, casting: false,
   spawnTimer: 0, castCooldown: 5,
-  player: { x: 380, y: 210, r: 14, speed: 240, hp: 100, maxHp: 100, shield: 0 },
-  gcd: 0, cd2: 0, cd3: 0, zones: [], keys: {}
+  player: { x: 380, y: 260, r: 14, speed: 285, hp: 100, maxHp: 100, shield: 0 },
+  gcd: 0, cd2: 0, cd3: 0, zones: [], effects: [], keys: {}
 };
 
 window.addEventListener("keydown", e => {
@@ -24,7 +24,8 @@ window.addEventListener("keyup", e => { state.keys[e.key.toLowerCase()] = false;
 function castStrike() {
   if (state.gcd > 0) return;
   state.gcd = 1.5;
-  state.bossHp = Math.max(0, state.bossHp - 55);
+  state.bossHp = Math.max(0, state.bossHp - 65);
+  state.effects.push({ type: "beam", x: state.player.x, y: state.player.y, t: 0.18 });
 }
 
 function castInterrupt() {
@@ -33,7 +34,8 @@ function castInterrupt() {
   if (state.casting) {
     state.casting = false;
     state.interrupts++;
-    state.bossHp = Math.max(0, state.bossHp - 90);
+    state.bossHp = Math.max(0, state.bossHp - 110);
+    state.effects.push({ type: "ring", x: 380, y: 42, t: 0.35 });
   }
 }
 
@@ -51,7 +53,6 @@ function endMatch(won) {
     `Time: ${state.elapsed.toFixed(1)}s | Interrupts: ${state.interrupts}`;
   startBtn.textContent = "PLAY AGAIN";
 }
-
 function update(dt) {
   state.elapsed += dt;
   state.gcd = Math.max(0, state.gcd - dt);
@@ -66,38 +67,38 @@ function update(dt) {
   if (state.keys["d"] || state.keys["arrowright"]) dx += 1;
   if (dx && dy) { dx *= 0.707; dy *= 0.707; }
   state.player.x = Math.max(20, Math.min(740, state.player.x + dx * state.player.speed * dt));
-  state.player.y = Math.max(20, Math.min(400, state.player.y + dy * state.player.speed * dt));
+  state.player.y = Math.max(70, Math.min(400, state.player.y + dy * state.player.speed * dt));
 
   state.spawnTimer -= dt;
   if (state.spawnTimer <= 0) {
-    state.spawnTimer = Math.max(0.75, 1.8 - state.elapsed * 0.015);
-    state.zones.push({ x: 50 + Math.random() * 660, y: 40 + Math.random() * 340, r: 58, t: 0, max: 1.6 });
+    state.spawnTimer = Math.max(0.85, 1.9 - state.elapsed * 0.015);
+    state.zones.push({ x: 50 + Math.random() * 660, y: 85 + Math.random() * 295, r: 56, t: 0, max: 1.9 });
   }
 
   for (let i = state.zones.length - 1; i >= 0; i--) {
     const z = state.zones[i];
     z.t += dt;
     if (z.t >= z.max) {
-      const dist = Math.hypot(state.player.x - z.x, state.player.y - z.y);
-      if (dist < z.r + state.player.r) {
-        const dmg = state.player.shield > 0 ? 10 : 35;
-        state.player.hp = Math.max(0, state.player.hp - dmg);
+      if (Math.hypot(state.player.x - z.x, state.player.y - z.y) < z.r + state.player.r) {
+        state.player.hp = Math.max(0, state.player.hp - (state.player.shield > 0 ? 10 : 30));
       }
       state.zones.splice(i, 1);
     }
   }
 
+  for (let i = state.effects.length - 1; i >= 0; i--) {
+    state.effects[i].t -= dt;
+    if (state.effects[i].t <= 0) state.effects.splice(i, 1);
+  }
+
   if (!state.casting) {
     state.castCooldown -= dt;
-    if (state.castCooldown <= 0) {
-      state.casting = true; state.castTimer = 0; state.castCooldown = 6.5;
-    }
+    if (state.castCooldown <= 0) { state.casting = true; state.castTimer = 0; state.castCooldown = 6.5; }
   } else {
     state.castTimer += dt;
     if (state.castTimer >= state.castMax) {
       state.casting = false;
-      const dmg = state.player.shield > 0 ? 15 : 45;
-      state.player.hp = Math.max(0, state.player.hp - dmg);
+      state.player.hp = Math.max(0, state.player.hp - (state.player.shield > 0 ? 15 : 40));
     }
   }
 
@@ -106,26 +107,34 @@ function update(dt) {
 }
 
 function drawAndHud(dt) {
-  ctx.fillStyle = "#070A12";
-  ctx.fillRect(0, 0, 760, 420);
+  ctx.fillStyle = "#070A12"; ctx.fillRect(0, 0, 760, 420);
+  ctx.beginPath(); ctx.arc(380, 42, 22, 0, Math.PI * 2);
+  ctx.fillStyle = "#DC2626"; ctx.fill();
+  ctx.strokeStyle = "#F8B700"; ctx.lineWidth = 2.5; ctx.stroke();
 
   state.zones.forEach(z => {
-    const p = z.t / z.max;
     ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(220, 38, 38, 0.16)"; ctx.fill();
     ctx.strokeStyle = "#EF4444"; ctx.lineWidth = 2; ctx.stroke();
-    ctx.beginPath(); ctx.arc(z.x, z.y, z.r * p, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(z.x, z.y, z.r * (z.t / z.max), 0, Math.PI * 2);
     ctx.fillStyle = "rgba(248, 183, 0, 0.28)"; ctx.fill();
+  });
+
+  state.effects.forEach(ef => {
+    if (ef.type === "beam") {
+      ctx.beginPath(); ctx.moveTo(ef.x, ef.y); ctx.lineTo(380, 42);
+      ctx.strokeStyle = "#00AEFF"; ctx.lineWidth = 4; ctx.stroke();
+    } else if (ef.type === "ring") {
+      ctx.beginPath(); ctx.arc(ef.x, ef.y, (0.35 - ef.t) * 260, 0, Math.PI * 2);
+      ctx.strokeStyle = "#F8B700"; ctx.lineWidth = 3; ctx.stroke();
+    }
   });
 
   ctx.beginPath(); ctx.arc(state.player.x, state.player.y, state.player.r, 0, Math.PI * 2);
   ctx.fillStyle = "#00AEFF"; ctx.fill();
-  if (state.player.shield > 0) {
-    ctx.strokeStyle = "#F8B700"; ctx.lineWidth = 3; ctx.stroke();
-  }
+  if (state.player.shield > 0) { ctx.strokeStyle = "#F8B700"; ctx.lineWidth = 3; ctx.stroke(); }
 
-  const fps = Math.round(1 / Math.max(0.001, dt));
-  document.getElementById("fps-val").textContent = fps;
+  document.getElementById("fps-val").textContent = Math.round(1 / Math.max(0.001, dt));
   document.getElementById("ms-val").textContent = (dt * 1000).toFixed(1) + "ms";
   document.getElementById("time-val").textContent = state.elapsed.toFixed(1) + "s";
   document.getElementById("int-val").textContent = state.interrupts;
@@ -134,31 +143,22 @@ function drawAndHud(dt) {
   document.getElementById("boss-hp-fill").style.width = bPct + "%";
   document.getElementById("player-hp-text").textContent = `${state.player.hp} / ${state.player.maxHp}`;
   document.getElementById("player-hp-fill").style.width = state.player.hp + "%";
-
   const castWrap = document.getElementById("cast-wrap");
   castWrap.style.display = state.casting ? "flex" : "none";
-  if (state.casting) {
-    document.getElementById("cast-fill").style.width = ((state.castTimer / state.castMax) * 100) + "%";
-  }
-
-  setCd("ab-1", "cd-1", state.gcd);
-  setCd("ab-2", "cd-2", state.cd2);
-  setCd("ab-3", "cd-3", state.cd3);
+  if (state.casting) document.getElementById("cast-fill").style.width = ((state.castTimer / state.castMax) * 100) + "%";
+  setCd("ab-1", "cd-1", state.gcd); setCd("ab-2", "cd-2", state.cd2); setCd("ab-3", "cd-3", state.cd3);
 }
 
 function setCd(boxId, textId, val) {
-  const box = document.getElementById(boxId);
-  const txt = document.getElementById(textId);
-  box.classList.toggle("on-cd", val > 0);
-  txt.textContent = val > 0 ? val.toFixed(1) + "s" : "READY";
+  document.getElementById(boxId).classList.toggle("on-cd", val > 0);
+  document.getElementById(textId).textContent = val > 0 ? val.toFixed(1) + "s" : "READY";
 }
 
 function loop(now) {
   if (!state.running) return;
   const dt = Math.min(0.05, (now - state.lastTime) / 1000);
   state.lastTime = now;
-  update(dt);
-  drawAndHud(dt);
+  update(dt); drawAndHud(dt);
   requestAnimationFrame(loop);
 }
 
@@ -166,9 +166,9 @@ startBtn.addEventListener("click", () => {
   Object.assign(state, {
     running: true, lastTime: performance.now(), elapsed: 0, interrupts: 0,
     bossHp: 1000, casting: false, castTimer: 0, castCooldown: 4, spawnTimer: 0.5,
-    gcd: 0, cd2: 0, cd3: 0, zones: []
+    gcd: 0, cd2: 0, cd3: 0, zones: [], effects: []
   });
-  Object.assign(state.player, { x: 380, y: 210, hp: 100, shield: 0 });
+  Object.assign(state.player, { x: 380, y: 260, hp: 100, shield: 0 });
   overlay.style.display = "none";
   requestAnimationFrame(loop);
 });
