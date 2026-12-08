@@ -2,7 +2,7 @@
 
 A 60 FPS browser-playable MMO raid encounter and cooldown simulator built with HTML5 Canvas, CSS3, and vanilla JavaScript. Designed to demonstrate real-time delta-time game loops, Global Cooldown (GCD) state management, boss cast-bar interrupts, and telegraphed AoE collision detection.
 
-🎮 **Play Live:** [[heidiseckman.github.io/raid-trainer]] (https://heidiseckman.github.io/raid-trainer/)
+🎮 **Play Live:** (https://heidiseckman.github.io/raid-trainer/)
 
 ---
 
