@@ -25,7 +25,7 @@ function castStrike() {
   if (state.gcd > 0) return;
   state.gcd = 1.5;
   state.bossHp = Math.max(0, state.bossHp - 65);
-  state.effects.push({ type: "beam", x: state.player.x, y: state.player.y, t: 0.18 });
+  state.effects.push({ type: "beam", t: 0.45, max: 0.45 });
 }
 
 function castInterrupt() {
@@ -35,7 +35,7 @@ function castInterrupt() {
     state.casting = false;
     state.interrupts++;
     state.bossHp = Math.max(0, state.bossHp - 110);
-    state.effects.push({ type: "ring", x: 380, y: 42, t: 0.35 });
+    state.effects.push({ type: "ring", x: 380, y: 42, t: 0.70, max: 0.70 });
   }
 }
 
@@ -121,12 +121,21 @@ function drawAndHud(dt) {
   });
 
   state.effects.forEach(ef => {
+    const alpha = Math.max(0, ef.t / ef.max);
     if (ef.type === "beam") {
-      ctx.beginPath(); ctx.moveTo(ef.x, ef.y); ctx.lineTo(380, 42);
-      ctx.strokeStyle = "#00AEFF"; ctx.lineWidth = 4; ctx.stroke();
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.beginPath(); ctx.moveTo(state.player.x, state.player.y); ctx.lineTo(380, 42);
+      ctx.strokeStyle = "#00AEFF"; ctx.lineWidth = 12; ctx.stroke();
+      ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(380, 42, 34 * (1 - alpha) + 14, 0, Math.PI * 2);
+      ctx.strokeStyle = "#00AEFF"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.restore();
     } else if (ef.type === "ring") {
-      ctx.beginPath(); ctx.arc(ef.x, ef.y, (0.35 - ef.t) * 260, 0, Math.PI * 2);
-      ctx.strokeStyle = "#F8B700"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.save(); ctx.globalAlpha = alpha;
+      const rad = (ef.max - ef.t) * 240 + 24;
+      ctx.beginPath(); ctx.arc(ef.x, ef.y, rad, 0, Math.PI * 2);
+      ctx.strokeStyle = "#F8B700"; ctx.lineWidth = 6; ctx.stroke();
+      ctx.restore();
     }
   });
 
