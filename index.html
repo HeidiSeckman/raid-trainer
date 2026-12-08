@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raid Mechanics & Cooldown Trainer | Heidi Seckman</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="hud-shell">
+    <header class="top-bar">
+      <div class="brand">⚔️ RAID TRAINER <span class="tag">60 FPS ENGINE</span></div>
+      <div class="telemetry">
+        <span>FPS: <strong id="fps-val">60</strong></span>
+        <span>FRAME: <strong id="ms-val">16.6ms</strong></span>
+        <span>TIME: <strong id="time-val">0.0s</strong></span>
+        <span>INTERRUPTS: <strong id="int-val">0</strong></span>
+      </div>
+    </header>
+
+    <div class="boss-frame">
+      <div class="boss-header">
+        <span class="boss-name">VEXARION, VOID ARCHITECT</span>
+        <span id="boss-hp-text">100%</span>
+      </div>
+      <div class="hp-bar"><div id="boss-hp-fill"></div></div>
+      <div class="cast-wrap" id="cast-wrap">
+        <div id="cast-fill"></div>
+        <span id="cast-label">CASTING: VOID CATACLYSM (PRESS [2] TO INTERRUPT!)</span>
+      </div>
+    </div>
+
+    <div class="arena-wrap">
+      <canvas id="arena" width="760" height="420"></canvas>
+      <div id="overlay" class="overlay">
+        <h1 id="overlay-title">ARCANE RAID SIMULATOR</h1>
+        <p id="overlay-sub">Move with <strong>WASD / Arrows</strong>. Dodge void zones. Interrupt casts with <strong>[2]</strong>.</p>
+        <button id="start-btn">ENTER ENCOUNTER</button>
+      </div>
+    </div>
+
+    <footer class="action-bar">
+      <div class="player-hp">
+        <span>PLAYER HP: <strong id="player-hp-text">100 / 100</strong></span>
+        <div class="hp-bar player"><div id="player-hp-fill"></div></div>
+      </div>
+      <div class="abilities">
+        <div class="ability" id="ab-1">
+          <span class="key">1</span>
+          <span class="name">Arcane Strike</span>
+          <span class="cd" id="cd-1">READY</span>
+        </div>
+        <div class="ability" id="ab-2">
+          <span class="key">2</span>
+          <span class="name">Counterspell</span>
+          <span class="cd" id="cd-2">READY</span>
+        </div>
+        <div class="ability" id="ab-3">
+          <span class="key">3</span>
+          <span class="name">Aegis Shield</span>
+          <span class="cd" id="cd-3">READY</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
